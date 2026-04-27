@@ -3,6 +3,7 @@ package com.fooddelivery.restaurant_service.controller;
 import com.fooddelivery.restaurant_service.dto.*;
 import com.fooddelivery.restaurant_service.service.RestaurantService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -49,6 +50,7 @@ public class RestaurantController {
     // ---- Authenticated endpoints (restaurant owner) ----
 
     @PostMapping
+    @PreAuthorize("hasRole('RESTAURANT_OWNER')")
     public ResponseEntity<RestaurantResponse> create(
             Authentication auth, @Valid @RequestBody RestaurantRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -56,6 +58,7 @@ public class RestaurantController {
     }
 
     @PostMapping("/{restaurantId}/menu")
+    @PreAuthorize("hasRole('RESTAURANT_OWNER')")
     public ResponseEntity<MenuItemResponse> addMenuItem(
             @PathVariable Long restaurantId,
             Authentication auth,
@@ -65,6 +68,7 @@ public class RestaurantController {
     }
 
     @PutMapping("/menu/{itemId}")
+    @PreAuthorize("hasRole('RESTAURANT_OWNER')")
     public ResponseEntity<MenuItemResponse> updateMenuItem(
             @PathVariable Long itemId,
             Authentication auth,
@@ -73,6 +77,7 @@ public class RestaurantController {
     }
 
     @PatchMapping("/menu/{itemId}/toggle")
+    @PreAuthorize("hasRole('RESTAURANT_OWNER')")
     public ResponseEntity<Void> toggleAvailability(
             @PathVariable Long itemId, Authentication auth) {
         restaurantService.toggleMenuItemAvailability(itemId, auth.getName());
