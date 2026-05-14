@@ -28,7 +28,6 @@ public class RestaurantService {
 
     @Transactional
     public RestaurantResponse createRestaurant(String ownerUsername, RestaurantRequest request) {
-        // DECOUPLED: Call customer-service via Feign client
         CustomerDto owner = getCustomer(ownerUsername);
 
         Restaurant restaurant = Restaurant.builder()
@@ -39,35 +38,37 @@ public class RestaurantService {
                 .city(request.getCity())
                 .phone(request.getPhone())
                 .estimatedDeliveryMinutes(request.getEstimatedDeliveryMinutes())
-                .ownerId(owner.getId()) // Store owner ID
+                .ownerId(owner.getId())
                 .build();
 
-        return RestaurantResponse.fromEntity(restaurantRepository.save(restaurant));
+        RestaurantResponse response = RestaurantResponse.fromEntity(restaurantRepository.save(restaurant));
+        response.setOwnerName(buildOwnerName(owner));
+        return response;
     }
 
     @Transactional(readOnly = true)
     public RestaurantResponse getById(Long id) {
         Restaurant restaurant = restaurantRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Restaurant", "id", id));
-        return RestaurantResponse.fromEntity(restaurant);
+        return enrichOwnerName(RestaurantResponse.fromEntity(restaurant));
     }
 
     @Transactional(readOnly = true)
     public List<RestaurantResponse> searchByCity(String city) {
         return restaurantRepository.findByCityIgnoreCaseAndActiveTrue(city)
-                .stream().map(RestaurantResponse::fromEntity).toList();
+                .stream().map(RestaurantResponse::fromEntity).map(this::enrichOwnerName).toList();
     }
 
     @Transactional(readOnly = true)
     public List<RestaurantResponse> searchByCuisine(String cuisineType) {
         return restaurantRepository.findByCuisineTypeIgnoreCaseAndActiveTrue(cuisineType)
-                .stream().map(RestaurantResponse::fromEntity).toList();
+                .stream().map(RestaurantResponse::fromEntity).map(this::enrichOwnerName).toList();
     }
 
     @Transactional(readOnly = true)
     public List<RestaurantResponse> getAllActive() {
         return restaurantRepository.findByActiveTrue()
-                .stream().map(RestaurantResponse::fromEntity).toList();
+                .stream().map(RestaurantResponse::fromEntity).map(this::enrichOwnerName).toList();
     }
 
     // ---- Menu Item management ----
@@ -126,9 +127,27 @@ public class RestaurantService {
         menuItemRepository.save(item);
     }
 
+    private RestaurantResponse enrichOwnerName(RestaurantResponse response) {
+        try {
+            CustomerDto owner = customerClient.getCustomerById(response.getOwnerId());
+            response.setOwnerName(buildOwnerName(owner));
+        } catch (FeignException e) {
+            // owner lookup is best-effort; leave ownerName null rather than failing the request
+        }
+        return response;
+    }
+
+    private String buildOwnerName(CustomerDto owner) {
+        if (owner.getFirstName() != null && owner.getLastName() != null) {
+            return owner.getFirstName() + " " + owner.getLastName();
+        }
+        if (owner.getFirstName() != null) return owner.getFirstName();
+        return owner.getUsername();
+    }
+
     private void validateOwnership(Long ownerId, String ownerUsername) {
         CustomerDto owner = getCustomer(ownerUsername);
-        if (owner == null || !owner.getId().equals(ownerId)) { // Added null check for owner
+        if (owner == null || !owner.getId().equals(ownerId)) {
             throw new UnauthorizedException("You don't own this restaurant");
         }
     }

@@ -33,6 +33,7 @@ public class RestaurantResponse {
         dto.setRating(r.getRating());
         dto.setEstimatedDeliveryMinutes(r.getEstimatedDeliveryMinutes());
         dto.setMenuItemCount(r.getMenuItems() != null ? r.getMenuItems().size() : 0);
+        dto.setOwnerId(r.getOwnerId());
 
         return dto;
     }
